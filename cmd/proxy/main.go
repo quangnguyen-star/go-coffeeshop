@@ -98,7 +98,7 @@ func main() {
 
 	mux := http.NewServeMux()
 
-	gw, err := newGateway(ctx, cfg, nil)
+	gw, err := newGateway(ctx, cfg, []gwruntime.ServeMuxOption{gwruntime.WithErrorHandler(errorHandler)})
 	if err != nil {
 		slog.Error("failed to create a new gateway", err)
 	}
