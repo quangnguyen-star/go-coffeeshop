@@ -1,5 +1,5 @@
-# Regenerates proto/gen from proto/*.proto with the repo's own buf.gen.yaml (remote
-# plugins pinned there) and commits the result back to the branch it was dispatched on:
+# Regenerates proto/gen from proto/*.proto with locally installed plugins (the buf.build v1
+# remote plugins in buf.gen.yaml are retired) and commits the result back to the branch it was dispatched on:
 #   gh workflow run proto-gen.yml --ref <branch>
 name: Proto generate
 
@@ -36,8 +36,29 @@ jobs:
           version: 1.9.0
           github_token: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Install protoc plugins
+        run: |
+          go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.28.0
+          go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.2.0
+          go install github.com/grpc-ecosystem/grpc-gateway/v2/protoc-gen-grpc-gateway@v2.7.2
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
       - name: Generate
-        run: buf generate
+        run: |
+          cat > "$RUNNER_TEMP/buf.gen.local.yaml" <<'EOF'
+          version: v1
+          plugins:
+            - plugin: go
+              out: proto/gen/
+              opt: paths=source_relative
+            - plugin: go-grpc
+              out: proto/gen/
+              opt: paths=source_relative,require_unimplemented_servers=false
+            - plugin: grpc-gateway
+              out: proto/gen/
+              opt: paths=source_relative
+          EOF
+          buf generate --template "$RUNNER_TEMP/buf.gen.local.yaml"
 
       - name: Build
         run: go build ./...
