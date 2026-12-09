@@ -1,0 +1,117 @@
+# Fleet run setup: the cashier UI and the /v1 API share one base URL, published on
+# ${PORT}:${PORT} by the gateway. Postgres and RabbitMQ run inside this stack.
+services:
+  gateway:
+    image: nginx:1.25-alpine
+    environment:
+      PORT: ${PORT:-8080}
+    volumes:
+      - ./docker/gateway.conf.template:/etc/nginx/templates/default.conf.template:ro
+    ports:
+      - "${PORT:-8080}:${PORT:-8080}"
+    depends_on:
+      - web
+      - proxy
+
+  web:
+    build:
+      context: .
+      dockerfile: ./docker/Dockerfile-web
+    environment:
+      REVERSE_PROXY_URL: ${FLEET_APP_URL:-http://localhost:${PORT:-8080}}
+      WEB_PORT: 8888
+    depends_on:
+      - proxy
+
+  proxy:
+    build:
+      context: .
+      dockerfile: ./docker/Dockerfile-proxy
+    environment:
+      APP_NAME: proxy-service
+      GRPC_PRODUCT_HOST: product
+      GRPC_PRODUCT_PORT: 5001
+      GRPC_COUNTER_HOST: counter
+      GRPC_COUNTER_PORT: 5002
+    depends_on:
+      - product
+      - counter
+
+  product:
+    build:
+      context: .
+      dockerfile: ./docker/Dockerfile-product
+    environment:
+      APP_NAME: product-service
+
+  counter:
+    build:
+      context: .
+      dockerfile: ./docker/Dockerfile-counter
+    environment:
+      APP_NAME: counter-service
+      IN_DOCKER: "true"
+      PG_URL: postgres://postgres:postgres@postgres:5432/postgres
+      PG_DSN_URL: host=postgres user=postgres password=postgres dbname=postgres sslmode=disable
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+      PRODUCT_CLIENT_URL: product:5001
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  barista:
+    build:
+      context: .
+      dockerfile: ./docker/Dockerfile-barista
+    environment:
+      APP_NAME: barista-service
+      IN_DOCKER: "true"
+      PG_URL: postgres://postgres:postgres@postgres:5432/postgres
+      PG_DSN_URL: host=postgres user=postgres password=postgres dbname=postgres sslmode=disable
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  kitchen:
+    build:
+      context: .
+      dockerfile: ./docker/Dockerfile-kitchen
+    environment:
+      APP_NAME: kitchen-service
+      IN_DOCKER: "true"
+      PG_URL: postgres://postgres:postgres@postgres:5432/postgres
+      PG_DSN_URL: host=postgres user=postgres password=postgres dbname=postgres sslmode=disable
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672/
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:14-alpine
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:3.11-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: guest
+      RABBITMQ_DEFAULT_PASS: guest
+    healthcheck:
+      test: rabbitmq-diagnostics -q ping
+      interval: 10s
+      timeout: 10s
+      retries: 10
