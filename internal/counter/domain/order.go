@@ -109,7 +109,26 @@ func CreateOrderFrom(
 	return order, nil
 }
 
+// Cancel cancels an in-process order together with all of its line items.
+func (o *Order) Cancel() error {
+	if o.OrderStatus != shared.StatusInProcess {
+		return ErrOrderNotCancellable
+	}
+
+	o.OrderStatus = shared.StatusCancelled
+
+	for _, item := range o.LineItems {
+		item.ItemStatus = shared.StatusCancelled
+	}
+
+	return nil
+}
+
 func (o *Order) Apply(event *events.OrderUp) error {
+	if o.OrderStatus == shared.StatusCancelled {
+		return nil
+	}
+
 	if len(o.LineItems) == 0 {
 		return nil // we dont do anything
 	}

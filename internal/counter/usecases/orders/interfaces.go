@@ -29,5 +29,6 @@ type (
 	UseCase interface {
 		GetListOrderFulfillment(context.Context) ([]*domain.Order, error)
 		PlaceOrder(context.Context, *domain.PlaceOrderModel) error
+		CancelOrder(context.Context, uuid.UUID) (*domain.Order, error)
 	}
 )

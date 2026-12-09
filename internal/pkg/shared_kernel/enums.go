@@ -21,6 +21,7 @@ const (
 	StatusPlaced Status = iota
 	StatusInProcess
 	StatusFulfilled
+	StatusCancelled
 )
 
 func (e Status) String() string {

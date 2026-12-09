@@ -15,7 +15,9 @@ import (
 	gen "github.com/thangchung/go-coffeeshop/proto/gen"
 	"golang.org/x/exp/slog"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/reflection"
+	"google.golang.org/grpc/status"
 )
 
 type counterGRPCServer struct {
@@ -59,26 +61,30 @@ func (g *counterGRPCServer) GetListOrderFulfillment(
 	}
 
 	for _, entity := range entities {
-		res.Orders = append(res.Orders, &gen.OrderDto{
-			Id:              entity.ID.String(),
-			OrderSource:     int32(entity.OrderSource),
-			OrderStatus:     int32(entity.OrderStatus),
-			Localtion:       int32(entity.Location),
-			LoyaltyMemberId: entity.LoyaltyMemberID.String(),
-			LineItems: lo.Map(entity.LineItems, func(item *domain.LineItem, _ int) *gen.LineItemDto {
-				return &gen.LineItemDto{
-					Id:             item.ID.String(),
-					ItemType:       int32(item.ItemType),
-					Name:           item.Name,
-					Price:          float64(item.Price),
-					ItemStatus:     int32(item.ItemStatus),
-					IsBaristaOrder: item.IsBaristaOrder,
-				}
-			}),
-		})
+		res.Orders = append(res.Orders, toOrderDto(entity))
 	}
 
 	return &res, nil
+}
+
+func toOrderDto(entity *domain.Order) *gen.OrderDto {
+	return &gen.OrderDto{
+		Id:              entity.ID.String(),
+		OrderSource:     int32(entity.OrderSource),
+		OrderStatus:     int32(entity.OrderStatus),
+		Localtion:       int32(entity.Location),
+		LoyaltyMemberId: entity.LoyaltyMemberID.String(),
+		LineItems: lo.Map(entity.LineItems, func(item *domain.LineItem, _ int) *gen.LineItemDto {
+			return &gen.LineItemDto{
+				Id:             item.ID.String(),
+				ItemType:       int32(item.ItemType),
+				Name:           item.Name,
+				Price:          float64(item.Price),
+				ItemStatus:     int32(item.ItemStatus),
+				IsBaristaOrder: item.IsBaristaOrder,
+			}
+		}),
+	}
 }
 
 func (g *counterGRPCServer) PlaceOrder(
@@ -120,4 +126,30 @@ func (g *counterGRPCServer) PlaceOrder(
 	res := gen.PlaceOrderResponse{}
 
 	return &res, nil
+}
+
+func (g *counterGRPCServer) CancelOrder(
+	ctx context.Context,
+	request *gen.CancelOrderRequest,
+) (*gen.CancelOrderResponse, error) {
+	slog.Info("POST: CancelOrder")
+
+	orderID, err := uuid.Parse(request.OrderId)
+	if err != nil {
+		return nil, status.Error(codes.InvalidArgument, "invalid order id")
+	}
+
+	order, err := g.uc.CancelOrder(ctx, orderID)
+	if err != nil {
+		switch {
+		case errors.Is(err, domain.ErrOrderNotFound):
+			return nil, status.Error(codes.NotFound, err.Error())
+		case errors.Is(err, domain.ErrOrderNotCancellable):
+			return nil, status.Error(codes.FailedPrecondition, err.Error())
+		default:
+			return nil, errors.Wrap(err, "uc.CancelOrder")
+		}
+	}
+
+	return &gen.CancelOrderResponse{Order: toOrderDto(order)}, nil
 }

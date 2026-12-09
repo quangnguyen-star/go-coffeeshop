@@ -31,6 +31,17 @@ service CounterService {
             tags: "Orders"
         };
     }
+    rpc CancelOrder(CancelOrderRequest) returns (CancelOrderResponse) {
+        option (google.api.http) = {
+            post: "/v1/api/orders/{order_id}/cancel"
+            body: "*"
+        };
+        option (grpc.gateway.protoc_gen_openapiv2.options.openapiv2_operation) = {
+            summary: "Cancel an order"
+            description: "Cancel an order that is still in process."
+            tags: "Orders"
+        };
+    }
 }
 
 message GetListOrderFulfillmentRequest {}
@@ -66,6 +77,13 @@ message PlaceOrderRequest {
     google.protobuf.Timestamp timestamp = 7;
 }
 message PlaceOrderResponse {}
+
+message CancelOrderRequest {
+    string order_id = 1;
+}
+message CancelOrderResponse {
+    OrderDto order = 1;
+}
 
 message CommandItem {
     int32 item_type = 1;

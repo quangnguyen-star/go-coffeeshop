@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 
+	"github.com/google/uuid"
 	"github.com/google/wire"
 	"github.com/pkg/errors"
 	"github.com/thangchung/go-coffeeshop/internal/counter/domain"
@@ -80,4 +81,30 @@ func (uc *usecase) PlaceOrder(ctx context.Context, model *domain.PlaceOrderModel
 	}
 
 	return nil
+}
+
+func (uc *usecase) CancelOrder(ctx context.Context, orderID uuid.UUID) (*domain.Order, error) {
+	order, err := uc.orderRepo.GetByID(ctx, orderID)
+	if err != nil {
+		return nil, fmt.Errorf("orderRepo.GetByID: %w", err)
+	}
+
+	if order == nil {
+		return nil, domain.ErrOrderNotFound
+	}
+
+	if err := order.Cancel(); err != nil {
+		return nil, err
+	}
+
+	updated, err := uc.orderRepo.Update(ctx, order)
+	if err != nil {
+		return nil, fmt.Errorf("orderRepo.Update: %w", err)
+	}
+
+	if updated == nil {
+		return order, nil
+	}
+
+	return updated, nil
 }
