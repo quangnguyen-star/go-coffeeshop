@@ -1,0 +1,361 @@
+{
+  "schema_version": "1.1.0",
+  "run_id": "order-cancel",
+  "config": {
+    "base_url": "http://localhost:8080",
+    "parallelism": 1,
+    "video": "fail",
+    "default_timeout_ms": 15000
+  },
+  "namespace": {
+    "run_id": "order-cancel",
+    "email": "qa+order-cancel@gomu.ai",
+    "tag": "QA RUN order-cancel"
+  },
+  "scenarios": [
+    {
+      "name": "Cashier sees an in-process order's status label, item status and Cancel button",
+      "tags": [
+        "GCD-4",
+        "AC-1",
+        "AC-2.1"
+      ],
+      "setup": [
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "place an order through the app and wait for its starting status",
+          "script": "place-order.sh",
+          "args": [
+            "3fa85f64-5717-4562-b3fc-2c963f660001",
+            "0",
+            "1",
+            "10"
+          ],
+          "capture": {
+            "order_id": "$.order_id"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the cashier app",
+          "url": "/"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the order page from the sidebar",
+          "target": {
+            "by": "role",
+            "role": "link",
+            "nth": 1
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the in-process order shows a human-readable status label",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "In process",
+              "exact": true,
+              "nth": 0
+            }
+          },
+          "timeout_ms": 10000
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the Cancel button is present for the in-process order",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "cancel-order-{{order_id}}"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the order back from the API",
+          "method": "GET",
+          "api_path": "/v1/fulfillment-orders",
+          "status": 200,
+          "capture": {
+            "orders": "$.orders"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "pick this order's status",
+          "from_capture": "orders",
+          "expr": "[.[] | select(.id == $id)] | .[0].orderStatus // 0 | tostring",
+          "vars": {
+            "id": "order_id"
+          },
+          "capture": {
+            "status": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server holds the order as in process (1)",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "status",
+            "value": "1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cashier cancels an in-process order and sees it listed as Cancelled",
+      "tags": [
+        "GCD-4",
+        "AC-2",
+        "AC-2.2"
+      ],
+      "setup": [
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "place an order through the app and wait for its starting status",
+          "script": "place-order.sh",
+          "args": [
+            "3fa85f64-5717-4562-b3fc-2c963f660002",
+            "0",
+            "1",
+            "10"
+          ],
+          "capture": {
+            "order_id": "$.order_id"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the cashier app",
+          "url": "/"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the order page from the sidebar",
+          "target": {
+            "by": "role",
+            "role": "link",
+            "nth": 1
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the Cancel button is present for the order",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "testid",
+              "name": "cancel-order-{{order_id}}"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "cancel the order",
+          "target": {
+            "by": "testid",
+            "name": "cancel-order-{{order_id}}"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "after the list reloads the order has no Cancel button",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "testid",
+              "name": "cancel-order-{{order_id}}"
+            }
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the list shows a Cancelled label",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "Cancelled",
+              "exact": true,
+              "nth": 0
+            }
+          },
+          "timeout_ms": 10000
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the order back from the API",
+          "method": "GET",
+          "api_path": "/v1/fulfillment-orders",
+          "status": 200,
+          "capture": {
+            "orders": "$.orders"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "pick this order's status",
+          "from_capture": "orders",
+          "expr": "[.[] | select(.id == $id)] | .[0].orderStatus // 0 | tostring",
+          "vars": {
+            "id": "order_id"
+          },
+          "capture": {
+            "status": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the server holds the order as cancelled (3)",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "status",
+            "value": "3"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cashier sees a fulfilled order with no Cancel button and cancelling it is refused",
+      "tags": [
+        "GCD-4",
+        "AC-1",
+        "AC-3"
+      ],
+      "setup": [
+        {
+          "kind": "action",
+          "op": "shell",
+          "intent": "place an order through the app and wait for its starting status",
+          "script": "place-order.sh",
+          "args": [
+            "3fa85f64-5717-4562-b3fc-2c963f660003",
+            "5",
+            "2",
+            "60"
+          ],
+          "capture": {
+            "order_id": "$.order_id"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "kind": "action",
+          "op": "navigate",
+          "intent": "open the cashier app",
+          "url": "/"
+        },
+        {
+          "kind": "action",
+          "op": "click",
+          "intent": "open the order page from the sidebar",
+          "target": {
+            "by": "role",
+            "role": "link",
+            "nth": 1
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the fulfilled order shows a Fulfilled label",
+          "expected": {
+            "kind": "visible",
+            "target": {
+              "by": "text",
+              "name": "Fulfilled",
+              "exact": true,
+              "nth": 0
+            }
+          },
+          "timeout_ms": 10000
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "a fulfilled order has no Cancel button",
+          "expected": {
+            "kind": "hidden",
+            "target": {
+              "by": "testid",
+              "name": "cancel-order-{{order_id}}"
+            }
+          }
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "cancelling the fulfilled order through the API is refused",
+          "method": "POST",
+          "api_path": "/v1/api/orders/{{order_id}}/cancel",
+          "status": 409
+        },
+        {
+          "kind": "action",
+          "op": "api",
+          "intent": "read the order back from the API",
+          "method": "GET",
+          "api_path": "/v1/fulfillment-orders",
+          "status": 200,
+          "capture": {
+            "orders": "$.orders"
+          }
+        },
+        {
+          "kind": "action",
+          "op": "transform",
+          "intent": "pick this order's status",
+          "from_capture": "orders",
+          "expr": "[.[] | select(.id == $id)] | .[0].orderStatus // 0 | tostring",
+          "vars": {
+            "id": "order_id"
+          },
+          "capture": {
+            "status": "$"
+          }
+        },
+        {
+          "kind": "assert",
+          "op": "assert",
+          "intent": "the order is still fulfilled (2)",
+          "expected": {
+            "kind": "capture_equals",
+            "capture_name": "status",
+            "value": "2"
+          }
+        }
+      ]
+    }
+  ],
+  "_untested": {
+    "AC-4": "the kitchen and barista finish items after a fixed 3-10 s delay with no signal a suite can wait on, so a no-fixed-time check that the cancelled order stays Cancelled cannot be written; covered by the backend GCD-3 work"
+  }
+}
