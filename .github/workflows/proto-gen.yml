@@ -1,0 +1,58 @@
+# Regenerates proto/gen from proto/*.proto with the repo's own buf.gen.yaml (remote
+# plugins pinned there) and commits the result back to the branch it was dispatched on:
+#   gh workflow run proto-gen.yml --ref <branch>
+name: Proto generate
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: proto-gen-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Refuse to run on the default branch
+        if: github.ref_name == github.event.repository.default_branch
+        run: |
+          echo "proto-gen commits to the ref it runs on; dispatch it against a feature branch." >&2
+          exit 1
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - uses: bufbuild/buf-setup-action@v1
+        with:
+          version: 1.9.0
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Generate
+        run: buf generate
+
+      - name: Build
+        run: go build ./...
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Commit generated files
+        run: |
+          if [ -z "$(git status --porcelain -- proto/gen)" ]; then
+            echo "proto/gen is up to date; nothing to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- proto/gen
+          git commit -m "chore: regenerate proto/gen [skip ci]"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
