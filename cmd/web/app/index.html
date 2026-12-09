@@ -651,6 +651,13 @@
                 >
                   <div>Order Pages</div>
                 </div>
+                <div
+                  class="mb-3 text-red-600"
+                  role="alert"
+                  data-testid="cancel-error"
+                  x-show="cancelError"
+                  x-text="cancelError"
+                ></div>
                 <div>
                   <table class="w-screen md:table-fixed">
                     <thead>
@@ -659,6 +666,7 @@
                         <th class="py-1 text-center">Location</th>
                         <th class="py-1 text-center">Status</th>
                         <th class="py-1 text-left">Items</th>
+                        <th class="py-1 text-center">Actions</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -671,7 +679,7 @@
                           ></td>
                           <td
                             class="py-2 text-center"
-                            x-text="item.orderStatus"
+                            x-text="statusLabel(item.orderStatus)"
                           ></td>
                           <td class="py-2 text-left">
                             <template
@@ -682,9 +690,21 @@
                                 <span x-text="idx+1"></span>
                                 <span x-text="line.name"></span>
                                 <span x-text="priceFormat(line.price)"></span>
-                                <span x-text="line.itemStatus"></span>
+                                <span class="item-status" x-text="statusLabel(line.itemStatus)"></span>
                               </div>
                             </template>
+                          </td>
+                          <td class="py-2 text-center">
+                            <button
+                              type="button"
+                              class="cancel-order-button px-3 py-1 rounded bg-red-500 text-white"
+                              x-show="isInProcess(item.orderStatus)"
+                              :data-testid="`cancel-order-${item.id}`"
+                              :aria-label="`Cancel order ${item.id}`"
+                              x-on:click="cancelOrder(item.id)"
+                            >
+                              Cancel
+                            </button>
                           </td>
                         </tr>
                       </template>

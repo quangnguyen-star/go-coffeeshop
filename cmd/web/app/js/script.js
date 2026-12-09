@@ -8,6 +8,7 @@ function initApp() {
     keyword: "",
     cart: [],
     orders: [],
+    cancelError: "",
     lineItems: [],
     cash: 0,
     change: 0,
@@ -35,6 +36,47 @@ function initApp() {
       const data = await response.json();
       this.orders = data.orders;
       console.log("orders loaded", this.orders);
+    },
+    statusLabel(status) {
+      const labels = ["Placed", "In process", "Fulfilled", "Cancelled"];
+      if (typeof status === "number") {
+        return labels[status] || "Unknown";
+      }
+      const names = {
+        PLACED: "Placed",
+        IN_PROCESS: "In process",
+        FULFILLED: "Fulfilled",
+        CANCELLED: "Cancelled",
+      };
+      return names[String(status).toUpperCase()] || labels[Number(status)] || "Unknown";
+    },
+    isInProcess(status) {
+      return this.statusLabel(status) === "In process";
+    },
+    async cancelOrder(id) {
+      this.cancelError = "";
+      try {
+        const response = await fetch(`${this.url}/v1/api/orders/${id}/cancel`, {
+          method: 'POST',
+          headers: {
+            'Accept': 'application/json',
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({})
+        })
+        if (!response.ok) {
+          this.cancelError = response.status === 404
+            ? "Order not found."
+            : response.status === 409
+              ? "This order can no longer be cancelled."
+              : "Could not cancel the order. Please try again.";
+          return;
+        }
+      } catch (e) {
+        this.cancelError = "Could not cancel the order. Please try again.";
+        return;
+      }
+      await this.loadOrders();
     },
     async createOrder(order) {
       const response = await fetch(`${this.url}/v1/api/orders`, {
